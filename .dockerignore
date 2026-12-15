@@ -1,0 +1,17 @@
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+/app
+/app.exe
+node_modules
+public/build
+public/hot
+storage
+bootstrap/ssr
+tests
+.agents
+*.log
+*.md
+.dockerignore
