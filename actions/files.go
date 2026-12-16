@@ -1,7 +1,9 @@
 package actions
 
 import (
+	"bytes"
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -16,29 +18,66 @@ import (
 	"app/models"
 )
 
-// StoreUpload writes an uploaded file to the default storage disk and records
-// it in the files table.
+const (
+	coverDirectory = "courses/covers"
+	epubDirectory  = "courses/epub"
+)
+
+// StoreUpload writes an uploaded image or other file to the default storage
+// disk and records it in the files table.
 func StoreUpload(ctx context.Context, upload *web.Upload, directory string) (*models.File, error) {
 	if upload == nil {
 		return nil, errors.New("missing upload")
 	}
 
-	storedPath, err := upload.Store(ctx, storage.From(ctx), directory)
-	if err != nil {
-		return nil, fmt.Errorf("store upload: %w", err)
+	ext := upload.Extension()
+	name := randomHex(20)
+	if ext != "" {
+		name += "." + ext
 	}
 
+	return storeFile(ctx, upload, directory, name, upload.Name, upload.ContentType())
+}
+
+// StoreCover writes raw cover bytes extracted from an EPUB.
+func StoreCover(ctx context.Context, data []byte, ext, mime, originalName string) (*models.File, error) {
+	name := randomHex(20) + "." + ext
+	path := coverDirectory + "/" + name
+
+	digest := sha256.Sum256(data)
+	if err := storage.From(ctx).WriteStream(ctx, path, bytes.NewReader(data)); err != nil {
+		return nil, fmt.Errorf("store cover: %w", err)
+	}
+
+	return createFileRecord(ctx, path, originalName, mime, int64(len(data)), digest[:])
+}
+
+// StoreEPUB streams an upload to the storage disk under an .epub file name.
+func StoreEPUB(ctx context.Context, upload *web.Upload) (*models.File, error) {
+	if upload == nil {
+		return nil, errors.New("missing upload")
+	}
+
+	return storeFile(ctx, upload, epubDirectory, randomHex(20)+".epub", upload.Name, "application/epub+zip")
+}
+
+func storeFile(ctx context.Context, upload *web.Upload, directory, name, originalName, mime string) (*models.File, error) {
 	opened, err := upload.Open()
 	if err != nil {
-		return nil, fmt.Errorf("open upload for hashing: %w", err)
+		return nil, fmt.Errorf("open upload: %w", err)
 	}
 	defer opened.Close()
 
+	path := directory + "/" + name
 	digest := sha256.New()
-	if _, err := io.Copy(digest, opened); err != nil {
-		return nil, fmt.Errorf("hash upload: %w", err)
+	if err := storage.From(ctx).WriteStream(ctx, path, io.TeeReader(opened, digest)); err != nil {
+		return nil, fmt.Errorf("store upload: %w", err)
 	}
 
+	return createFileRecord(ctx, path, originalName, mime, upload.Size, digest.Sum(nil))
+}
+
+func createFileRecord(ctx context.Context, path, originalName, mime string, size int64, sum []byte) (*models.File, error) {
 	var uploadedBy *int64
 	if user := models.CurrentUser(ctx); user != nil {
 		id := user.ID
@@ -47,11 +86,11 @@ func StoreUpload(ctx context.Context, upload *web.Upload, directory string) (*mo
 
 	file := models.File{
 		Disk:         config.From(ctx).Filesystems.Default,
-		Path:         storedPath,
-		OriginalName: upload.Name,
-		Mime:         upload.ContentType(),
-		Size:         upload.Size,
-		Sha256:       hex.EncodeToString(digest.Sum(nil)),
+		Path:         path,
+		OriginalName: originalName,
+		Mime:         mime,
+		Size:         size,
+		Sha256:       hex.EncodeToString(sum),
 		UploadedBy:   uploadedBy,
 	}
 	if err := model.Create(ctx, &file); err != nil {
@@ -59,4 +98,25 @@ func StoreUpload(ctx context.Context, upload *web.Upload, directory string) (*mo
 	}
 
 	return &file, nil
+}
+
+// DeleteFile removes a file's bytes from storage and its database row.
+func DeleteFile(ctx context.Context, file *models.File) error {
+	if file == nil {
+		return nil
+	}
+	if _, ok := config.From(ctx).Filesystems.Disks[file.Disk]; ok {
+		if err := storage.Use(file.Disk).Delete(ctx, file.Path); err != nil {
+			return fmt.Errorf("delete stored file: %w", err)
+		}
+	}
+
+	return model.Delete(ctx, file)
+}
+
+func randomHex(size int) string {
+	buf := make([]byte, size)
+	_, _ = rand.Read(buf)
+
+	return hex.EncodeToString(buf)
 }

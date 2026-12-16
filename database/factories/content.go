@@ -17,20 +17,10 @@ var File = factory.New(func(fake *factory.Faker) models.File {
 	return models.File{
 		Disk:         "local",
 		Path:         "tests/" + fake.Unique().Alphanumeric(16),
-		OriginalName: "sample.pdf",
-		Mime:         "application/pdf",
+		OriginalName: "sample.epub",
+		Mime:         "application/epub+zip",
 		Size:         1024,
 		Sha256:       "test",
-	}
-})
-
-var HtmlPackage = factory.New(func(fake *factory.Faker) models.HtmlPackage {
-	return models.HtmlPackage{
-		StoragePrefix: "html/" + fake.Unique().Alphanumeric(16),
-		EntryPath:     "index.html",
-		FileCount:     1,
-		TotalSize:     128,
-		OriginalName:  "course.zip",
 	}
 })
 
@@ -41,13 +31,6 @@ var Course = factory.New(func(fake *factory.Faker) models.Course {
 		Status:  models.CourseStatusDraft,
 	}
 }).For("creator", User)
-
-var Lesson = factory.New(func(fake *factory.Faker) models.Lesson {
-	return models.Lesson{
-		Title: fake.Sentence(),
-		Type:  models.LessonTypeVideo,
-	}
-}).For("course", Course)
 
 var Standard = factory.New(func(fake *factory.Faker) models.Standard {
 	return models.Standard{

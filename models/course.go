@@ -6,19 +6,17 @@ const (
 	CourseStatusDraft     = "draft"
 	CourseStatusPublished = "published"
 	CourseStatusArchived  = "archived"
-
-	CourseModeLessons = "lessons"
-	CourseModeSingle  = "single"
 )
 
 type Course struct {
 	ID          int64      `json:"id"`
 	Title       string     `json:"title"`
+	Author      string     `json:"author" db:",default"`
 	Summary     string     `json:"summary"`
 	CoverFileID *int64     `json:"cover_file_id,omitempty"`
+	EpubFileID  *int64     `json:"epub_file_id,omitempty"`
 	CategoryID  *int64     `json:"category_id,omitempty"`
 	Status      string     `json:"status" db:",default"`
-	Mode        string     `json:"mode" db:",default"`
 	IsPinned    bool       `json:"is_pinned" db:",default"`
 	PublishedAt *time.Time `json:"published_at,omitempty"`
 	CreatedBy   int64      `json:"created_by"`
@@ -27,7 +25,7 @@ type Course struct {
 
 	Category *Category `json:"category,omitzero" model:"belongs_to"`
 	Cover    *File     `json:"cover,omitzero" model:"belongs_to,foreign_key=cover_file_id"`
-	Lessons  []Lesson  `json:"lessons,omitzero" model:"has_many"`
+	Epub     *File     `json:"epub,omitzero" model:"belongs_to,foreign_key=epub_file_id"`
 	Creator  *User     `json:"-" model:"belongs_to,foreign_key=created_by"`
 }
 
@@ -35,8 +33,8 @@ func (c Course) IsPublished() bool {
 	return c.Status == CourseStatusPublished
 }
 
-func (c Course) IsSingle() bool {
-	return c.Mode == CourseModeSingle
+func (c Course) HasEpub() bool {
+	return c.EpubFileID != nil
 }
 
 func (c Course) IsVisibleTo(user *User) bool {

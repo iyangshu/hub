@@ -14,4 +14,5 @@ var All = []db.Migration{
 	{Name: "2026_12_15_000006_create_standards_table", Run: createStandardsTable},
 	{Name: "2026_12_15_000007_create_standard_versions_table", Run: createStandardVersionsTable},
 	{Name: "2026_12_16_000001_add_mode_to_courses_table", Run: addModeToCoursesTable},
+	{Name: "2026_12_16_000002_simplify_courses_for_epub", Run: simplifyCoursesForEpub},
 }

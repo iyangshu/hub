@@ -1,18 +1,14 @@
 package courses
 
 import (
-	"fmt"
 	"net/http"
 
-	"go.laravel.com/config"
-	"go.laravel.com/date"
+	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
-	"app/htmlpackages"
 	"app/models"
-	"app/services"
 )
 
 type Filters struct {
@@ -28,6 +24,7 @@ func Index(r *web.Request) *web.Response {
 
 	query := model.Query[models.Course]().
 		WhereEq("status", models.CourseStatusPublished).
+		WhereNotNull("epub_file_id").
 		With("category")
 	if filters.Category > 0 {
 		query = query.WhereEq("category_id", filters.Category)
@@ -35,7 +32,7 @@ func Index(r *web.Request) *web.Response {
 	if filters.Q != "" {
 		pattern := "%" + filters.Q + "%"
 		query = query.WhereGroup(func(q *model.Builder[models.Course]) *model.Builder[models.Course] {
-			return q.WhereLike("title", pattern, false).OrWhereLike("summary", pattern, false)
+			return q.WhereLike("title", pattern, false).OrWhereLike("author", pattern, false).OrWhereLike("summary", pattern, false)
 		})
 	}
 
@@ -57,10 +54,30 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	progress := map[int64]float64{}
+	items := courses.Items()
+	if user := models.CurrentUser(r); user != nil && len(items) > 0 {
+		ids := make([]int64, 0, len(items))
+		for _, course := range items {
+			ids = append(ids, course.ID)
+		}
+		rows, err := model.Query[models.ReadingProgress]().
+			WhereEq("user_id", user.ID).
+			WhereIn("course_id", ids).
+			Get(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+		for _, row := range rows {
+			progress[row.CourseID] = row.Percentage
+		}
+	}
+
 	return inertia.Render("Courses/Index", inertia.Props{
 		"courses":    courses.WithQueryString(),
 		"categories": categories,
 		"filters":    filters,
+		"progress":   progress,
 	})
 }
 
@@ -74,83 +91,74 @@ func Show(r *web.Request) *web.Response {
 		return web.Abort(http.StatusNotFound)
 	}
 
-	lessons, err := model.Query[models.Lesson]().
-		WhereEq("course_id", course.ID).
-		OrderBy("sort").
-		OrderBy("id").
-		Get(r)
-	if err != nil {
-		return web.Fail(err)
+	var progress *models.ReadingProgress
+	if user != nil {
+		row, err := model.Query[models.ReadingProgress]().
+			WhereEq("user_id", user.ID).
+			WhereEq("course_id", course.ID).
+			First(r)
+		if err == nil {
+			progress = &row
+		} else if !db.IsNotFound(err) {
+			return web.Fail(err)
+		}
 	}
 
 	return inertia.Render("Courses/Show", inertia.Props{
 		"course":    course,
-		"lessons":   lessons,
+		"progress":  progress,
 		"canManage": user != nil && user.IsAdmin(),
 	})
 }
 
-func Learn(r *web.Request) *web.Response {
+func Read(r *web.Request) *web.Response {
 	course, err := model.Query[models.Course]().With("category").FromRoute(r, "course")
 	if err != nil {
 		return web.Fail(err)
 	}
 	user := models.CurrentUser(r)
-	if !course.IsVisibleTo(user) {
+	if !course.IsVisibleTo(user) || !course.HasEpub() {
 		return web.Abort(http.StatusNotFound)
 	}
 
-	lesson, err := model.Related[models.Lesson](&course, "lessons").
-		With("html_package", "file").
-		FromRoute(r, "lesson")
-	if err != nil {
-		return web.Fail(err)
+	props := inertia.Props{
+		"course":      course,
+		"progress":    nil,
+		"bookmarks":   []models.Bookmark{},
+		"annotations": []models.Annotation{},
+		"canManage":   user != nil && user.IsAdmin(),
 	}
-
-	contentURL, err := contentURL(r, &lesson)
-	if err != nil {
-		return web.Abort(http.StatusNotFound)
-	}
-
-	lessons, err := model.Query[models.Lesson]().
-		WhereEq("course_id", course.ID).
-		OrderBy("sort").
-		OrderBy("id").
-		Get(r)
-	if err != nil {
-		return web.Fail(err)
-	}
-
-	return inertia.Render("Courses/Learn", inertia.Props{
-		"course":     course,
-		"lesson":     lesson,
-		"lessons":    lessons,
-		"contentUrl": contentURL,
-		"canManage":  user != nil && user.IsAdmin(),
-	})
-}
-
-func contentURL(r *web.Request, lesson *models.Lesson) (string, error) {
-	switch lesson.Type {
-	case models.LessonTypeVideo, models.LessonTypePDF:
-		if lesson.FileID == nil {
-			return "", fmt.Errorf("lesson %d has no file", lesson.ID)
+	if user != nil {
+		progress, err := model.Query[models.ReadingProgress]().
+			WhereEq("user_id", user.ID).
+			WhereEq("course_id", course.ID).
+			First(r)
+		if err == nil {
+			props["progress"] = progress
+		} else if !db.IsNotFound(err) {
+			return web.Fail(err)
 		}
 
-		return fmt.Sprintf("/media/lessons/%d", lesson.ID), nil
-	case models.LessonTypeHTML:
-		if lesson.HtmlPackageID == nil || lesson.HtmlPackage == nil {
-			return "", fmt.Errorf("lesson %d has no html package", lesson.ID)
+		bookmarks, err := model.Query[models.Bookmark]().
+			WhereEq("user_id", user.ID).
+			WhereEq("course_id", course.ID).
+			OrderByDesc("id").
+			Get(r)
+		if err != nil {
+			return web.Fail(err)
 		}
+		props["bookmarks"] = bookmarks
 
-		return htmlpackages.EntryURL(
-			services.From(r).AssetsURL,
-			config.From(r).App.Key,
-			lesson.HtmlPackage,
-			date.Now(r),
-			htmlpackages.DefaultTTL,
-		), nil
-	default:
-		return "", fmt.Errorf("unknown lesson type %q", lesson.Type)
+		annotations, err := model.Query[models.Annotation]().
+			WhereEq("user_id", user.ID).
+			WhereEq("course_id", course.ID).
+			OrderBy("id").
+			Get(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+		props["annotations"] = annotations
 	}
+
+	return inertia.Render("Courses/Read", props)
 }

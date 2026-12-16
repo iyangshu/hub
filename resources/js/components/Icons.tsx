@@ -171,3 +171,95 @@ export function ClockIcon(props: IconProps) {
         </svg>
     );
 }
+
+export function ListIcon(props: IconProps) {
+    return (
+        <svg {...base(props)}>
+            <path d="M8 6h12" />
+            <path d="M8 12h12" />
+            <path d="M8 18h12" />
+            <path d="M4 6h.01" />
+            <path d="M4 12h.01" />
+            <path d="M4 18h.01" />
+        </svg>
+    );
+}
+
+export function BookmarkIcon(props: IconProps) {
+    return (
+        <svg {...base(props)}>
+            <path d="M6 4h12v16l-6-4-6 4z" />
+        </svg>
+    );
+}
+
+export function NoteIcon(props: IconProps) {
+    return (
+        <svg {...base(props)}>
+            <path d="M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9l-5 5H6a2 2 0 0 1-2-2z" />
+            <path d="M15 19v-5h5" />
+            <path d="M8 8h8" />
+            <path d="M8 12h5" />
+        </svg>
+    );
+}
+
+export function SettingsIcon(props: IconProps) {
+    return (
+        <svg {...base(props)}>
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.2a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.2a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.2a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.2a1.7 1.7 0 0 0-1.5 1z" />
+        </svg>
+    );
+}
+
+export function MaximizeIcon(props: IconProps) {
+    return (
+        <svg {...base(props)}>
+            <path d="M8 3H3v5" />
+            <path d="m3 3 6 6" />
+            <path d="M16 3h5v5" />
+            <path d="m21 3-6 6" />
+            <path d="M8 21H3v-5" />
+            <path d="m3 21 6-6" />
+            <path d="M16 21h5v-5" />
+            <path d="m21 21-6-6" />
+        </svg>
+    );
+}
+
+export function MinimizeIcon(props: IconProps) {
+    return (
+        <svg {...base(props)}>
+            <path d="M3 8h5V3" />
+            <path d="m3 8 6-6" />
+            <path d="M21 8h-5V3" />
+            <path d="m21 8-6-6" />
+            <path d="M3 16h5v5" />
+            <path d="m3 16 6 6" />
+            <path d="M21 16h-5v5" />
+            <path d="m21 16-6 6" />
+        </svg>
+    );
+}
+
+export function CloseIcon(props: IconProps) {
+    return (
+        <svg {...base(props)}>
+            <path d="M6 6l12 12" />
+            <path d="M18 6 6 18" />
+        </svg>
+    );
+}
+
+export function TrashIcon(props: IconProps) {
+    return (
+        <svg {...base(props)}>
+            <path d="M4 7h16" />
+            <path d="M10 11v6" />
+            <path d="M14 11v6" />
+            <path d="M6 7l1 13h10l1-13" />
+            <path d="M9 7V4h6v3" />
+        </svg>
+    );
+}

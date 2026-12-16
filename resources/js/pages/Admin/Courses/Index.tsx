@@ -2,7 +2,7 @@ import { Head, Link, router } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
 
 import EmptyState from '../../../components/EmptyState';
-import { BookIcon, CodeIcon, PlusIcon, SearchIcon } from '../../../components/Icons';
+import { BookIcon, PlusIcon, SearchIcon } from '../../../components/Icons';
 import Pagination from '../../../components/Pagination';
 import AdminLayout from '../../../layouts/AdminLayout';
 import { courseStatusLabels, formatDateTime } from '../../../lib/format';
@@ -51,18 +51,12 @@ export default function Index({ courses, filters }: Props) {
     return (
         <AdminLayout
             title="课程管理"
-            description="创建分课时课程，或一次上传完整 HTML 课件课程；发布后学员即可在课程中心看到。"
+            description="上传 EPUB 课程，自动提取书名、作者、简介与封面；保存为草稿后完善信息并发布。"
             actions={
-                <>
-                    <Link href="/admin/courses/single/create" className={secondaryButton}>
-                        <CodeIcon className="h-4 w-4" />
-                        上传完整课程
-                    </Link>
-                    <Link href="/admin/courses/create" className={primaryButton}>
-                        <PlusIcon className="h-4 w-4" />
-                        新建课程
-                    </Link>
-                </>
+                <Link href="/admin/courses/create" className={primaryButton}>
+                    <PlusIcon className="h-4 w-4" />
+                    上传 EPUB 课程
+                </Link>
             }
         >
             <Head title="课程管理" />
@@ -77,7 +71,7 @@ export default function Index({ courses, filters }: Props) {
                         type="search"
                         value={q}
                         onChange={(event) => setQ(event.target.value)}
-                        placeholder="搜索课程名称"
+                        placeholder="搜索课程名称或作者"
                         className={`${inputClass} pl-9`}
                     />
                 </div>
@@ -116,20 +110,14 @@ export default function Index({ courses, filters }: Props) {
                     description={
                         filters.q || filters.status
                             ? '调整筛选条件后再试。'
-                            : '点击右上角“新建课程”创建分课时课程，或“上传完整课程”一次上传 HTML 整课。'
+                            : '点击右上角“上传 EPUB 课程”，上传第一本 EPUB 电子书。'
                     }
                     action={
                         !filters.q && !filters.status ? (
-                            <div className="flex flex-wrap items-center justify-center gap-3">
-                                <Link href="/admin/courses/single/create" className={secondaryButton}>
-                                    <CodeIcon className="h-4 w-4" />
-                                    上传完整课程
-                                </Link>
-                                <Link href="/admin/courses/create" className={primaryButton}>
-                                    <PlusIcon className="h-4 w-4" />
-                                    新建课程
-                                </Link>
-                            </div>
+                            <Link href="/admin/courses/create" className={primaryButton}>
+                                <PlusIcon className="h-4 w-4" />
+                                上传 EPUB 课程
+                            </Link>
                         ) : undefined
                     }
                 />
@@ -150,33 +138,42 @@ export default function Index({ courses, filters }: Props) {
                                 {courses.data.map((course) => (
                                     <tr key={course.id} className="hover:bg-slate-50/60">
                                         <td className="px-5 py-3.5">
-                                            <div className="flex items-center gap-2">
-                                                <Link
-                                                    href={`/admin/courses/${course.id}/edit`}
-                                                    className="font-medium text-slate-800 hover:text-indigo-700"
-                                                >
-                                                    {course.title}
-                                                </Link>
-                                                <span
-                                                    className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                                                        course.mode === 'single'
-                                                            ? 'bg-sky-50 text-sky-700'
-                                                            : 'bg-slate-100 text-slate-500'
-                                                    }`}
-                                                >
-                                                    {course.mode === 'single' ? '整课' : '分课时'}
-                                                </span>
-                                                {course.is_pinned && (
-                                                    <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700">
-                                                        置顶
-                                                    </span>
-                                                )}
+                                            <div className="flex items-center gap-3">
+                                                <div className="flex h-14 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md bg-slate-100 text-slate-300">
+                                                    {course.cover_file_id ? (
+                                                        <img
+                                                            src={`/media/courses/${course.id}/cover`}
+                                                            alt=""
+                                                            className="h-full w-full object-cover"
+                                                        />
+                                                    ) : (
+                                                        <BookIcon className="h-5 w-5" />
+                                                    )}
+                                                </div>
+                                                <div className="min-w-0">
+                                                    <div className="flex items-center gap-2">
+                                                        <Link
+                                                            href={`/admin/courses/${course.id}/edit`}
+                                                            className="truncate font-medium text-slate-800 hover:text-indigo-700"
+                                                        >
+                                                            {course.title}
+                                                        </Link>
+                                                        {course.is_pinned && (
+                                                            <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700">
+                                                                置顶
+                                                            </span>
+                                                        )}
+                                                        {!course.epub_file_id && (
+                                                            <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-600">
+                                                                待上传 EPUB
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                    {course.author && (
+                                                        <p className="mt-0.5 text-xs text-slate-400">{course.author}</p>
+                                                    )}
+                                                </div>
                                             </div>
-                                            {course.summary && (
-                                                <p className="mt-1 line-clamp-1 max-w-md text-xs text-slate-400">
-                                                    {course.summary}
-                                                </p>
-                                            )}
                                         </td>
                                         <td className="px-4 py-3.5 text-slate-600">
                                             {course.category?.name ?? <span className="text-slate-300">未分类</span>}
@@ -193,14 +190,6 @@ export default function Index({ courses, filters }: Props) {
                                         </td>
                                         <td className="px-5 py-3.5">
                                             <div className="flex items-center justify-end gap-3 whitespace-nowrap">
-                                                {course.mode !== 'single' && (
-                                                    <Link
-                                                        href={`/admin/courses/${course.id}/lessons`}
-                                                        className={smallLink}
-                                                    >
-                                                        课时
-                                                    </Link>
-                                                )}
                                                 <Link href={`/admin/courses/${course.id}/edit`} className={smallLink}>
                                                     编辑
                                                 </Link>

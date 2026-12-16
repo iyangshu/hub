@@ -14,8 +14,8 @@ func TestDashboardShowsPublishedCoursesAndStandards(t *testing.T) {
 	member := memberUser(t, client)
 	adminClient := login(t, client, admin)
 
-	course := createCourse(t, client, &admin, "视频号起号指南")
-	draftCourse := createCourse(t, client, &admin, "尚未发布的课程")
+	course := createCourse(t, client, adminClient, "视频号起号指南")
+	draftCourse := createCourse(t, client, adminClient, "尚未发布的课程")
 	adminClient.Post(fmt.Sprintf("/admin/courses/%d/publish", course.ID), nil)
 
 	standard := createStandard(t, client, &admin, "视频发布审核标准")

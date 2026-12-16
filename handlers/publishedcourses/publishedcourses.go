@@ -14,6 +14,11 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if !course.HasEpub() {
+		flash.Error(r, "请先上传 EPUB 文件再发布课程")
+
+		return web.RedirectRoute("admin.courses.edit", "course", &course)
+	}
 	if err := actions.PublishCourse(r, &course); err != nil {
 		return web.Fail(err)
 	}

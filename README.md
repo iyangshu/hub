@@ -3,14 +3,14 @@
 公司内部网站，用于视频内容创作与视频号运营团队的内部培训与标准查阅。
 
 - 登录：管理员统一创建账号，手机号 + 密码登录；首次登录强制修改密码，不开放注册。
-- 课程中心：视频、PDF 书籍、HTML 交互课件（zip 包，根目录 `index.html`），分类筛选与搜索。
+- 课程中心：EPUB 电子书课程，支持分类筛选、搜索、在线阅读器（目录、翻页、全文搜索、书签、划线笔记、阅读进度记忆、字号/字体/主题设置）。
 - 标准中心：视频发布审核标准、运营规范等，按版本管理并自动归档旧版本，仅展示现行版本给成员。
-- 管理后台：课程/课时、标准/版本、分类、账号管理。
+- 管理后台：EPUB 课程上传与信息维护、标准/版本、分类、账号管理。
 - 首期不包含学习进度、已读确认与考试统计。
 
 技术栈：Laravel Go（`go.laravel.com` 0.3.0，Go 1.27+）、Inertia + React + TypeScript + Tailwind、PostgreSQL、阿里云 OSS（S3 兼容）。
 
-> Laravel Go 目前仍是 0.x beta，`go.mod` 已锁定版本。升级前请单独发 PR 并跑完整测试；业务代码集中在 `handlers/`、`models/`、`actions/`、`htmlpackages/` 等自有包中，减少框架升级影响面。
+> Laravel Go 目前仍是 0.x beta，`go.mod` 已锁定版本。升级前请单独发 PR 并跑完整测试；业务代码集中在 `handlers/`、`models/`、`actions/`、`epubbooks/` 等自有包中，减少框架升级影响面。
 
 ## 目录概览
 
@@ -20,12 +20,11 @@
 | `handlers/` | 按资源拆分的 HTTP 处理器（含 `admin*` 管理端） |
 | `models/` | 模型、自定义用户查询（排除停用账号） |
 | `actions/` | 上传、发布课程、发布标准版本等领域操作 |
-| `htmlpackages/` | HTML 课件 zip 安全解压、存储、短时令牌与类型白名单 |
+| `epubbooks/` | EPUB 结构校验、书名/作者/简介/封面元数据解析 |
 | `policies/`、`admin/`、`accounts/` | 管理员权限与首次登录强制改密中间件 |
 | `sanitize/` | 标准富文本白名单清洗（bluemonday） |
 | `resources/js/` | Inertia + React 页面、布局与组件 |
 | `tests/feature/` | HTTP 功能测试（登录、权限、课程、课件包、标准版本、账号等） |
-| `sitehosts/` | 限制课件资源域名只服务 `/html-assets/` 的中间件 |
 | `Dockerfile`、`.dockerignore`、`scripts/docker-entrypoint.sh` | Kamal 2 部署镜像与容器入口 |
 
 ## 本地开发
@@ -66,7 +65,7 @@ npm run build          # 构建前端资源
 部署配置统一维护在 `/home/allen/dongcha-kamal/hub/`，完整步骤见 `/home/allen/dongcha-kamal/hub/README.md`。
 
 - 目标服务器：`39.107.228.212`（dongcha），`docker` 用户，SSH 端口 `10022`
-- 域名：`https://hub.dongcha.online`；HTML 课件独立无 Cookie 源 `https://assets.hub.dongcha.online`
+- 域名：`https://hub.dongcha.online`
 - 镜像：`registry.dongcha.online/dongcha/hub`（自建 zot），由 Kamal 本地构建并推送
 - 数据库：复用 dongcha 上现有 `dongcha-postgres`（独立库 / 用户 `hub`）
 - 文件存储：阿里云 OSS 私有 Bucket（S3 兼容）
@@ -77,7 +76,6 @@ npm run build          # 构建前端资源
 - `Dockerfile` / `.dockerignore`：多阶段构建（Node 构建前端 → Go 编译 → Debian slim 运行时，非 root 运行）
 - `scripts/docker-entrypoint.sh`：等待数据库就绪 → `migrate --force` → 幂等 `db:seed --force` → 启动服务
 - `bootstrap/app.go`：信任 kamal-proxy 转发头（真实客户端 IP、HTTPS URL）
-- `sitehosts/`：`assets.hub.dongcha.online` 只允许访问 `/html-assets/`，其余返回 404
 
 部署命令（前置 DNS / OSS / 数据库步骤见 `dongcha-kamal/hub/README.md`）：
 
@@ -95,7 +93,7 @@ docker build -t hub:local .
 ### 阿里云 OSS 配置要点
 
 - Bucket 保持私有；RAM 子账号仅授予该 Bucket 的 `PutObject`、`GetObject`、`DeleteObject`、`ListObjects` 权限
-- CORS：来源 `https://hub.dongcha.online`，方法 `GET`、`HEAD`，允许 Headers `Range`，暴露 `Accept-Ranges`、`Content-Range`、`Content-Length`、`ETag`、`Last-Modified`
+- CORS：来源 `https://hub.dongcha.online`，方法 `GET`、`HEAD`，允许 Headers `Range`，暴露 `Accept-Ranges`、`Content-Range`、`Content-Length`、`ETag`、`Last-Modified`（阅读器通过 XHR 读取签名 EPUB URL）
 - Endpoint 使用 OSS 的 S3 兼容地址 `https://s3.oss-{region}.aliyuncs.com`，`AWS_DEFAULT_REGION` 使用地域 ID（如 `cn-hangzhou`）
 
 ### 安全与备份
@@ -107,15 +105,14 @@ docker build -t hub:local .
 
 ## 内容说明
 
-- **视频**：支持 MP4 / WebM / MOV，站内 HTML5 播放器播放；上传时可填写时长（秒）用于目录展示。
-- **PDF**：站内使用本地打包的 pdf.js 阅读器（不依赖外网 CDN），支持翻页与缩放。
-- **HTML 课件**：上传 zip，**根目录必须包含 `index.html`**；仅允许网页资源文件（html/css/js/图片/字体/音视频等），拒绝路径穿越、符号链接、加密 zip、可执行文件；解压到独立目录，中文文件名自动兼容 GBK 编码。学习页通过 iframe 沙箱 + 独立资源域名 + 短时令牌加载，学员需登录且课程已发布才能获取令牌；管理员可在草稿状态预览课件。
-- **整课模式**：管理后台“上传完整课程”可一次上传一套完整 HTML 课件（仅支持 zip）作为一门课程，不划分课时；保存为草稿，可在编辑页预览、替换课件并发布。原有分课时课程保持不变。
+- **EPUB 课程**：课程只支持 EPUB 电子书。后台上传 `.epub` 后自动校验结构并解析书名、作者、简介与内置封面，保存为草稿；编辑页可完善信息、更换封面、替换 EPUB（替换会清空该课程的阅读进度、书签和划线笔记）并发布。
+- **阅读器**：基于本地打包的 epub.js（不走外网 CDN），支持分页翻页（按钮/键盘/移动端）、目录导航、阅读进度条与进度记忆、书签、全文搜索、选中文字划线/笔记、字号/行距/字体/主题（日间/护眼/夜间）设置、全屏阅读；阅读进度、书签和笔记按用户保存。
+- **EPUB 访问**：EPUB 存于私有 OSS Bucket，学员需登录且课程已发布，通过短时签名 URL 读取；EPUB 视为不可信内容，阅读器关闭脚本化内容并在隔离 iframe 中渲染。
 - **标准**：新建标准后添加版本草稿（在线正文或 PDF），发布后成为现行版本，原现行版本自动归档；已发布/归档版本不可修改，修订请新建版本。在线正文保存时会过滤 `<script>`、事件属性等不安全 HTML。
 
 ## 后续可扩展（M2+）
 
 - 学习进度与标准已读确认、公告、标签与全局搜索
 - 企业微信扫码登录 / 短信验证码
-- 视频大文件浏览器直传 OSS、HLS 转码与自适应播放
+- 笔记导出、阅读统计、书籍标签与全局搜索
 - 学习统计报表、操作审计日志、孤儿文件清理任务

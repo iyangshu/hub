@@ -19,7 +19,6 @@ import (
 	"app/resources"
 	"app/routes"
 	"app/services"
-	"app/sitehosts"
 )
 
 func Options() laravel.Options {
@@ -36,7 +35,6 @@ func Options() laravel.Options {
 			// client IP and the HTTPS scheme.
 			m.Proxies = []string{"*"}
 
-			m.Web.Append(sitehosts.RestrictAssetsHost{})
 			m.Web.Append(auth.Session[models.User]{Username: "phone"})
 
 			m.Web.Append(inertia.Middleware{

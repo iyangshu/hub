@@ -13,25 +13,18 @@ import (
 	"app/models"
 )
 
-const mediaURLTTL = 10 * time.Minute
+const mediaURLTTL = 15 * time.Minute
 
-func Lesson(r *web.Request) *web.Response {
-	lesson, err := model.FromRoute[models.Lesson](r, "lesson")
+func CourseEpub(r *web.Request) *web.Response {
+	course, err := model.FromRoute[models.Course](r, "course")
 	if err != nil {
 		return web.Fail(err)
 	}
-	course, err := model.Find[models.Course](r, lesson.CourseID)
-	if err != nil {
-		return web.Fail(err)
-	}
-	if !course.IsVisibleTo(models.CurrentUser(r)) {
-		return web.Abort(http.StatusNotFound)
-	}
-	if lesson.Type == models.LessonTypeHTML || lesson.FileID == nil {
+	if !course.IsVisibleTo(models.CurrentUser(r)) || !course.HasEpub() {
 		return web.Abort(http.StatusNotFound)
 	}
 
-	return redirectToFile(r, *lesson.FileID)
+	return redirectToFile(r, *course.EpubFileID)
 }
 
 func StandardVersion(r *web.Request) *web.Response {

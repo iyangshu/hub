@@ -1,12 +1,14 @@
 import { Link } from '@inertiajs/react';
 
 import { formatDate } from '../lib/format';
+import { formatPercentage } from '../lib/reader';
 import type { Course } from '../types';
-import { ArrowRightIcon, PinIcon, PlayIcon } from './Icons';
+import { ArrowRightIcon, BookIcon, PinIcon } from './Icons';
 
 type Props = {
     course: Course;
     index?: number;
+    progress?: number;
 };
 
 const coverPalette = [
@@ -18,13 +20,13 @@ const coverPalette = [
     'from-slate-600 to-slate-800',
 ];
 
-export default function CourseCard({ course, index = 0 }: Props) {
+export default function CourseCard({ course, index = 0, progress = 0 }: Props) {
     return (
         <Link
             href={`/courses/${course.id}`}
             className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-md"
         >
-            <div className="relative aspect-video overflow-hidden bg-slate-100">
+            <div className="relative aspect-[3/4] overflow-hidden bg-slate-100">
                 {course.cover_file_id ? (
                     <img
                         src={`/media/courses/${course.id}/cover`}
@@ -34,42 +36,59 @@ export default function CourseCard({ course, index = 0 }: Props) {
                     />
                 ) : (
                     <div
-                        className={`flex h-full w-full items-center justify-center bg-gradient-to-br ${coverPalette[index % coverPalette.length]} text-4xl font-semibold text-white/90`}
+                        className={`flex h-full w-full flex-col items-center justify-center gap-3 bg-gradient-to-br ${coverPalette[index % coverPalette.length]} p-5 text-white`}
                     >
-                        {course.title.slice(0, 1)}
+                        <BookIcon className="h-10 w-10 opacity-70" />
+                        <span className="line-clamp-3 text-center text-lg leading-snug font-semibold">
+                            {course.title}
+                        </span>
                     </div>
                 )}
-                <div className="absolute inset-0 flex items-center justify-center bg-slate-900/0 transition group-hover:bg-slate-900/20">
-                    <span className="flex h-11 w-11 scale-90 items-center justify-center rounded-full bg-white/90 text-indigo-600 opacity-0 shadow transition group-hover:scale-100 group-hover:opacity-100">
-                        <PlayIcon className="h-5 w-5" />
+                {course.is_pinned && (
+                    <span className="absolute top-3 left-3 inline-flex items-center gap-1 rounded-full bg-amber-400/95 px-2 py-0.5 text-[11px] font-medium text-amber-950 shadow-sm">
+                        <PinIcon className="h-3 w-3" />
+                        置顶
                     </span>
-                </div>
+                )}
             </div>
-            <div className="flex flex-1 flex-col p-5">
+            <div className="flex flex-1 flex-col p-4">
                 <div className="flex flex-wrap items-center gap-2 text-xs">
-                    {course.is_pinned && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 font-medium text-amber-700">
-                            <PinIcon className="h-3 w-3" />
-                            置顶
-                        </span>
-                    )}
                     {course.category && (
                         <span className="rounded-full bg-indigo-50 px-2 py-0.5 font-medium text-indigo-700">
                             {course.category.name}
                         </span>
                     )}
-                    {!course.category && !course.is_pinned && <span className="text-slate-400">课程</span>}
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-500">EPUB</span>
                 </div>
-                <h3 className="mt-2.5 line-clamp-1 text-base font-semibold text-slate-900 group-hover:text-indigo-700">
+                <h3 className="mt-2 line-clamp-1 text-base font-semibold text-slate-900 group-hover:text-indigo-700">
                     {course.title}
                 </h3>
-                <p className="mt-1.5 line-clamp-2 flex-1 text-sm leading-relaxed text-slate-500">
+                <p className="mt-0.5 line-clamp-1 text-xs text-slate-400">
+                    {course.author ? `${course.author} 著` : '佚名'}
+                </p>
+                <p className="mt-2 line-clamp-2 flex-1 text-sm leading-relaxed text-slate-500">
                     {course.summary || '暂无简介'}
                 </p>
-                <div className="mt-4 flex items-center justify-between text-xs text-slate-400">
-                    <span>发布于 {formatDate(course.published_at)}</span>
-                    <ArrowRightIcon className="h-4 w-4 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-indigo-500" />
-                </div>
+
+                {progress > 0 ? (
+                    <div className="mt-3">
+                        <div className="flex items-center justify-between text-[11px] text-slate-400">
+                            <span>已读</span>
+                            <span>{formatPercentage(progress)}</span>
+                        </div>
+                        <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                            <div
+                                className="h-full rounded-full bg-indigo-500"
+                                style={{ width: `${Math.min(100, progress)}%` }}
+                            />
+                        </div>
+                    </div>
+                ) : (
+                    <div className="mt-3 flex items-center justify-between text-xs text-slate-400">
+                        <span>发布于 {formatDate(course.published_at)}</span>
+                        <ArrowRightIcon className="h-4 w-4 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-indigo-500" />
+                    </div>
+                )}
             </div>
         </Link>
     );

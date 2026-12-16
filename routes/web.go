@@ -15,27 +15,25 @@ import (
 	"app/handlers/account"
 	"app/handlers/admincategories"
 	"app/handlers/admincourses"
-	"app/handlers/adminlessons"
 	"app/handlers/adminstandards"
 	"app/handlers/adminusers"
 	"app/handlers/adminversions"
+	"app/handlers/annotations"
 	"app/handlers/archivedcourses"
+	"app/handlers/bookmarks"
+	"app/handlers/courseepubs"
 	"app/handlers/courses"
 	"app/handlers/dashboard"
-	"app/handlers/htmlassets"
 	"app/handlers/media"
 	"app/handlers/publishedcourses"
 	"app/handlers/publishedversions"
+	"app/handlers/readingprogress"
 	"app/handlers/sessions"
-	"app/handlers/singlecoursecontents"
-	"app/handlers/singlecourses"
 	"app/handlers/standards"
 	"app/handlers/userpasswords"
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
-	route.Get("/html-assets/{package}/{token}/{path...}", htmlassets.Show)
-
 	route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
 		route.Get("/login", sessions.Create).Name("login")
 		route.Post("/login", sessions.Store).Middleware(middleware.ThrottlePerMinute(30).WithBucket("login"))
@@ -52,41 +50,37 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 			route.Get("/courses", courses.Index).Name("courses.index")
 			route.Get("/courses/{course}", courses.Show).Name("courses.show")
-			route.Get("/courses/{course}/lessons/{lesson}", courses.Learn).Name("courses.lessons.show")
+			route.Get("/courses/{course}/read", courses.Read).Name("courses.read")
 
 			route.Get("/standards", standards.Index).Name("standards.index")
 			route.Get("/standards/{standard}", standards.Show).Name("standards.show")
 			route.Get("/standards/{standard}/versions/{version}", standards.ShowVersion).Name("standards.versions.show")
 
-			route.Get("/media/lessons/{lesson}", media.Lesson).Name("media.lessons.show")
-			route.Get("/media/standard-versions/{version}", media.StandardVersion).Name("media.standardversions.show")
+			route.Get("/media/courses/{course}/epub", media.CourseEpub).Name("media.courses.epub")
 			route.Get("/media/courses/{course}/cover", media.CourseCover).Name("media.courses.cover")
+			route.Get("/media/standard-versions/{version}", media.StandardVersion).Name("media.standardversions.show")
+
+			route.Put("/reader/courses/{course}/progress", readingprogress.Update).Name("reader.progress.update")
+			route.Post("/reader/courses/{course}/bookmarks", bookmarks.Store).Name("reader.bookmarks.store")
+			route.Delete("/reader/bookmarks/{bookmark}", bookmarks.Destroy).Name("reader.bookmarks.destroy")
+			route.Post("/reader/courses/{course}/annotations", annotations.Store).Name("reader.annotations.store")
+			route.Put("/reader/annotations/{annotation}", annotations.Update).Name("reader.annotations.update")
+			route.Delete("/reader/annotations/{annotation}", annotations.Destroy).Name("reader.annotations.destroy")
 
 			route.Prefix("/admin").Name("admin.").Middleware(admin.Require{}).Group(func(route *routing.Router) {
 				route.Redirect("/", "/admin/courses")
 
 				route.Get("/courses", admincourses.Index).Name("courses.index")
 				route.Get("/courses/create", admincourses.Create).Name("courses.create")
-				route.Post("/courses", admincourses.Store).Name("courses.store")
-				route.Get("/courses/single/create", singlecourses.Create).Name("courses.single.create")
-				route.Post("/courses/single", singlecourses.Store).Name("courses.single.store").
+				route.Post("/courses", admincourses.Store).Name("courses.store").
 					Limits(web.Limits{Uploads: 256 << 20}).Timeout(5 * time.Minute)
 				route.Get("/courses/{course}/edit", admincourses.Edit).Name("courses.edit")
 				route.Put("/courses/{course}", admincourses.Update).Name("courses.update")
 				route.Delete("/courses/{course}", admincourses.Destroy).Name("courses.destroy")
 				route.Post("/courses/{course}/publish", publishedcourses.Store).Name("courses.publish")
 				route.Post("/courses/{course}/archive", archivedcourses.Store).Name("courses.archive")
-				route.Put("/courses/{course}/content", singlecoursecontents.Update).Name("courses.content.update").
+				route.Put("/courses/{course}/epub", courseepubs.Update).Name("courses.epub.update").
 					Limits(web.Limits{Uploads: 256 << 20}).Timeout(5 * time.Minute)
-
-				route.Get("/courses/{course}/lessons", adminlessons.Index).Name("courses.lessons")
-				route.Get("/courses/{course}/lessons/create", adminlessons.Create).Name("lessons.create")
-				route.Post("/courses/{course}/lessons", adminlessons.Store).Name("lessons.store").
-					Limits(web.Limits{Uploads: 1 << 30}).Timeout(10 * time.Minute)
-				route.Get("/lessons/{lesson}/edit", adminlessons.Edit).Name("lessons.edit")
-				route.Put("/lessons/{lesson}", adminlessons.Update).Name("lessons.update").
-					Limits(web.Limits{Uploads: 1 << 30}).Timeout(10 * time.Minute)
-				route.Delete("/lessons/{lesson}", adminlessons.Destroy).Name("lessons.destroy")
 
 				route.Get("/standards", adminstandards.Index).Name("standards.index")
 				route.Get("/standards/create", adminstandards.Create).Name("standards.create")

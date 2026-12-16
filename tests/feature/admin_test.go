@@ -146,10 +146,11 @@ func TestAdminManagesCategories(t *testing.T) {
 		t.Fatal("unused category should be deleted")
 	}
 
-	adminClient.Post("/admin/courses", url.Values{
-		"title":       {"使用分类的课程"},
+	course := createCourse(t, client, adminClient, "使用分类的课程")
+	adminClient.Put(fmt.Sprintf("/admin/courses/%d", course.ID), url.Values{
+		"title":       {course.Title},
 		"category_id": {fmt.Sprint(courseCategory.ID)},
-	}).AssertRedirectContains("/admin/courses/")
+	}).AssertRedirectContains(fmt.Sprintf("/admin/courses/%d/edit", course.ID))
 
 	adminClient.Delete(fmt.Sprintf("/admin/categories/%d", courseCategory.ID)).AssertRedirectContains("/admin/categories")
 	if _, err := model.Find[models.Category](client.Context(), courseCategory.ID); err != nil {

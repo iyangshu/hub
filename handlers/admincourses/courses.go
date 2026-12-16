@@ -1,9 +1,8 @@
 package admincourses
 
 import (
-	"go.laravel.com/config"
-	"go.laravel.com/date"
-	"go.laravel.com/db"
+	"context"
+
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
@@ -11,10 +10,9 @@ import (
 	"go.laravel.com/web"
 
 	"app/actions"
+	"app/epubbooks"
 	"app/flash"
-	"app/htmlpackages"
 	"app/models"
-	"app/services"
 )
 
 type Filters struct {
@@ -22,8 +20,21 @@ type Filters struct {
 	Status string `json:"status"`
 }
 
+type UploadForm struct {
+	Epub *web.Upload `json:"epub"`
+}
+
+func (f *UploadForm) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Epub,
+			rule.Required.Message("请选择 EPUB 文件"),
+		).Label("EPUB 文件"),
+	)
+}
+
 type CourseForm struct {
 	Title      string      `json:"title"`
+	Author     string      `json:"author"`
 	Summary    string      `json:"summary"`
 	CategoryID int64       `json:"category_id"`
 	IsPinned   bool        `json:"is_pinned"`
@@ -36,6 +47,9 @@ func (f *CourseForm) Rules() validation.Rules {
 			rule.Required.Message("请输入课程名称"),
 			rule.Max(200).Message("课程名称不能超过 200 个字符"),
 		).Label("课程名称"),
+		rule.Field(&f.Author,
+			rule.Max(100).Message("作者不能超过 100 个字符"),
+		).Label("作者"),
 		rule.Field(&f.Summary,
 			rule.Max(2000).Message("课程简介不能超过 2000 个字符"),
 		).Label("课程简介"),
@@ -62,7 +76,9 @@ func Index(r *web.Request) *web.Response {
 	}
 	if filters.Q != "" {
 		pattern := "%" + filters.Q + "%"
-		query = query.WhereLike("title", pattern, false)
+		query = query.WhereGroup(func(q *model.Builder[models.Course]) *model.Builder[models.Course] {
+			return q.WhereLike("title", pattern, false).OrWhereLike("author", pattern, false)
+		})
 	}
 
 	courses, err := query.OrderByDesc("id").Paginate(r, r.Page(15))
@@ -77,87 +93,76 @@ func Index(r *web.Request) *web.Response {
 }
 
 func Create(r *web.Request) *web.Response {
+	return inertia.Render("Admin/Courses/Upload")
+}
+
+func Store(r *web.Request) *web.Response {
+	form, err := r.Validate[UploadForm]()
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	meta, err := epubbooks.Parse(form.Epub)
+	if err != nil {
+		if epubbooks.IsInvalid(err) {
+			return web.Invalid("epub", err.Error())
+		}
+
+		return web.Fail(err)
+	}
+
+	epubFile, err := actions.StoreEPUB(r, form.Epub)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	var coverFile *models.File
+	if meta.Cover != nil {
+		coverFile, err = actions.StoreCover(r, meta.Cover.Data, meta.Cover.Ext, meta.Cover.Mime, "cover."+meta.Cover.Ext)
+		if err != nil {
+			_ = actions.DeleteFile(context.WithoutCancel(r), epubFile)
+
+			return web.Fail(err)
+		}
+	}
+
+	course := models.Course{
+		Title:      meta.Title,
+		Author:     meta.Author,
+		Summary:    meta.Summary,
+		EpubFileID: &epubFile.ID,
+		Status:     models.CourseStatusDraft,
+		CreatedBy:  models.CurrentUser(r).ID,
+	}
+	if coverFile != nil {
+		course.CoverFileID = &coverFile.ID
+	}
+	if err := model.Create(r, &course); err != nil {
+		_ = actions.DeleteFile(context.WithoutCancel(r), epubFile)
+		_ = actions.DeleteFile(context.WithoutCancel(r), coverFile)
+
+		return web.Fail(err)
+	}
+
+	flash.Success(r, "EPUB 课程已上传并保存为草稿，已自动提取书籍信息")
+
+	return web.RedirectRoute("admin.courses.edit", "course", &course)
+}
+
+func Edit(r *web.Request) *web.Response {
+	course, err := model.Query[models.Course]().With("category", "epub").FromRoute(r, "course")
+	if err != nil {
+		return web.Fail(err)
+	}
 	categories, err := courseCategories(r)
 	if err != nil {
 		return web.Fail(err)
 	}
 
 	return inertia.Render("Admin/Courses/Form", inertia.Props{
-		"course":     nil,
-		"categories": categories,
-	})
-}
-
-func Store(r *web.Request) *web.Response {
-	form, err := r.Validate[CourseForm]()
-	if err != nil {
-		return web.Fail(err)
-	}
-
-	course := models.Course{
-		Title:      form.Title,
-		Summary:    form.Summary,
-		CategoryID: optionalID(form.CategoryID),
-		IsPinned:   form.IsPinned,
-		Status:     models.CourseStatusDraft,
-		Mode:       models.CourseModeLessons,
-		CreatedBy:  models.CurrentUser(r).ID,
-	}
-	if form.Cover != nil {
-		file, err := actions.StoreUpload(r, form.Cover, "courses/covers")
-		if err != nil {
-			return web.Fail(err)
-		}
-		course.CoverFileID = &file.ID
-	}
-	if err := model.Create(r, &course); err != nil {
-		return web.Fail(err)
-	}
-
-	flash.Success(r, "课程已创建")
-
-	return web.RedirectRoute("admin.courses.edit", "course", &course)
-}
-
-func Edit(r *web.Request) *web.Response {
-	course, err := model.FromRoute[models.Course](r, "course")
-	if err != nil {
-		return web.Fail(err)
-	}
-	categories, err := courseCategories(r)
-	if err != nil {
-		return web.Fail(err)
-	}
-
-	props := inertia.Props{
 		"course":     course,
 		"categories": categories,
-		"lesson":     nil,
-		"previewUrl": "",
-	}
-	if course.IsSingle() {
-		lesson, err := model.Query[models.Lesson]().
-			WhereEq("course_id", course.ID).
-			With("html_package").
-			OrderBy("id").
-			First(r)
-		if err == nil {
-			props["lesson"] = lesson
-			if lesson.HtmlPackage != nil {
-				props["previewUrl"] = htmlpackages.EntryURL(
-					services.From(r).AssetsURL,
-					config.From(r).App.Key,
-					lesson.HtmlPackage,
-					date.Now(r),
-					htmlpackages.DefaultTTL,
-				)
-			}
-		} else if !db.IsNotFound(err) {
-			return web.Fail(err)
-		}
-	}
-
-	return inertia.Render("Admin/Courses/Form", props)
+	})
 }
 
 func Update(r *web.Request) *web.Response {
@@ -170,28 +175,33 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	course.Title = form.Title
-	course.Summary = form.Summary
-	course.CategoryID = optionalID(form.CategoryID)
-	course.IsPinned = form.IsPinned
+	oldCoverID := course.CoverFileID
+	var newCover *models.File
 	if form.Cover != nil {
-		file, err := actions.StoreUpload(r, form.Cover, "courses/covers")
+		newCover, err = actions.StoreUpload(r, form.Cover, "courses/covers")
 		if err != nil {
 			return web.Fail(err)
 		}
-		course.CoverFileID = &file.ID
+	}
+
+	course.Title = form.Title
+	course.Author = form.Author
+	course.Summary = form.Summary
+	course.CategoryID = optionalID(form.CategoryID)
+	course.IsPinned = form.IsPinned
+	if newCover != nil {
+		course.CoverFileID = &newCover.ID
 	}
 	if err := model.Save(r, &course); err != nil {
+		if newCover != nil {
+			_ = actions.DeleteFile(context.WithoutCancel(r), newCover)
+		}
+
 		return web.Fail(err)
 	}
-	if course.IsSingle() {
-		lesson, err := model.Query[models.Lesson]().WhereEq("course_id", course.ID).OrderBy("id").First(r)
-		if err == nil && lesson.Title != course.Title {
-			if err := model.Update(r, &lesson, db.Values{"title": course.Title}); err != nil {
-				return web.Fail(err)
-			}
-		} else if err != nil && !db.IsNotFound(err) {
-			return web.Fail(err)
+	if newCover != nil && oldCoverID != nil && *oldCoverID != newCover.ID {
+		if oldCover, err := model.Find[models.File](r, *oldCoverID); err == nil {
+			_ = actions.DeleteFile(r, &oldCover)
 		}
 	}
 
@@ -205,22 +215,21 @@ func Destroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if course.IsSingle() {
-		lessons, err := model.Query[models.Lesson]().WhereEq("course_id", course.ID).Get(r)
-		if err != nil {
-			return web.Fail(err)
-		}
-		for _, lesson := range lessons {
-			if lesson.HtmlPackageID == nil {
-				continue
-			}
-			if pkg, err := model.Find[models.HtmlPackage](r, *lesson.HtmlPackageID); err == nil {
-				_ = htmlpackages.Remove(r, &pkg)
-			}
-		}
-	}
+	coverID := course.CoverFileID
+	epubID := course.EpubFileID
 	if err := model.Delete(r, &course); err != nil {
 		return web.Fail(err)
+	}
+
+	if coverID != nil {
+		if file, err := model.Find[models.File](r, *coverID); err == nil {
+			_ = actions.DeleteFile(r, &file)
+		}
+	}
+	if epubID != nil {
+		if file, err := model.Find[models.File](r, *epubID); err == nil {
+			_ = actions.DeleteFile(r, &file)
+		}
 	}
 
 	flash.Success(r, "课程已删除")

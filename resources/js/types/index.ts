@@ -22,43 +22,59 @@ export type FileInfo = {
     size: number;
 };
 
-export type HtmlPackage = {
-    id: number;
-    entry_path: string;
-    file_count: number;
-    total_size: number;
-    original_name: string;
-    created_at?: string;
-};
-
-export type Lesson = {
-    id: number;
-    course_id: number;
-    title: string;
-    type: 'video' | 'pdf' | 'html';
-    file_id?: number | null;
-    html_package_id?: number | null;
-    duration_seconds?: number | null;
-    sort: number;
-    file?: FileInfo;
-    html_package?: HtmlPackage;
-    course?: Course;
-};
-
 export type Course = {
     id: number;
     title: string;
+    author: string;
     summary: string;
+    epub_file_id?: number | null;
+    epub?: FileInfo;
     cover_file_id?: number | null;
     category_id?: number | null;
     status: 'draft' | 'published' | 'archived';
-    mode: 'lessons' | 'single';
     is_pinned: boolean;
     published_at?: string | null;
     created_at: string;
     updated_at: string;
     category?: Category;
     cover?: FileInfo;
+};
+
+export type ReadingProgress = {
+    id: number;
+    user_id: number;
+    course_id: number;
+    cfi: string;
+    percentage: number;
+    chapter_title: string;
+    updated_at?: string;
+    created_at?: string;
+    course?: Course;
+};
+
+export type Bookmark = {
+    id: number;
+    course_id: number;
+    cfi: string;
+    percentage: number;
+    chapter_title: string;
+    created_at: string;
+};
+
+export type Annotation = {
+    id: number;
+    course_id: number;
+    cfi_range: string;
+    selected_text: string;
+    note: string;
+    color: 'yellow' | 'green' | 'blue' | 'pink';
+    created_at: string;
+    updated_at: string;
+};
+
+export type InertiaFlash = {
+    toast?: unknown;
+    toastType?: unknown;
 };
 
 export type StandardVersion = {

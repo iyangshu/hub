@@ -5,20 +5,22 @@ import EmptyState from '../components/EmptyState';
 import { ArrowRightIcon, BookIcon, PinIcon, ShieldIcon } from '../components/Icons';
 import AppLayout from '../layouts/AppLayout';
 import { formatDate, queryString } from '../lib/format';
+import { formatPercentage } from '../lib/reader';
 import { useAuthUser } from '../lib/page';
-import type { Category, Course, Standard } from '../types';
+import type { Category, Course, ReadingProgress, Standard } from '../types';
 
 type Props = {
     standards: Standard[];
     courses: Course[];
     courseCategories: Category[];
+    continueReading: ReadingProgress[];
     stats: {
         courses: number;
         standards: number;
     };
 };
 
-export default function Dashboard({ standards, courses, courseCategories, stats }: Props) {
+export default function Dashboard({ standards, courses, courseCategories, continueReading, stats }: Props) {
     const user = useAuthUser();
 
     return (
@@ -32,7 +34,7 @@ export default function Dashboard({ standards, courses, courseCategories, stats 
                         <p className="text-sm text-indigo-200">你好，{user?.name}</p>
                         <h1 className="mt-2 text-2xl font-semibold sm:text-3xl">欢迎回到内容创作与运营中心</h1>
                         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-indigo-100">
-                            在这里系统学习视频创作与视频号运营课程，随时查阅最新的视频发布审核标准。
+                            在这里阅读视频创作与视频号运营课程电子书，随时查阅最新的视频发布审核标准。
                         </p>
 
                         <div className="mt-7 flex flex-wrap items-center gap-3">
@@ -80,6 +82,62 @@ export default function Dashboard({ standards, courses, courseCategories, stats 
                                     {category.name}
                                 </Link>
                             ))}
+                        </div>
+                    </section>
+                )}
+
+                {continueReading.length > 0 && (
+                    <section>
+                        <div className="mb-4">
+                            <h2 className="text-lg font-semibold text-slate-900">继续阅读</h2>
+                            <p className="mt-0.5 text-sm text-slate-500">自动记住你的阅读位置，从上次停下的地方继续</p>
+                        </div>
+                        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                            {continueReading.map((item) => {
+                                const percentage = Math.min(100, Math.max(0, item.percentage));
+
+                                return (
+                                    <Link
+                                        key={item.id}
+                                        href={`/courses/${item.course?.id}/read`}
+                                        className="group flex gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-md"
+                                    >
+                                        <div className="h-24 w-16 shrink-0 overflow-hidden rounded-lg bg-slate-100">
+                                            {item.course?.cover_file_id ? (
+                                                <img
+                                                    src={`/media/courses/${item.course.id}/cover`}
+                                                    alt={item.course.title}
+                                                    className="h-full w-full object-cover"
+                                                />
+                                            ) : (
+                                                <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-indigo-500 to-slate-900 text-white/80">
+                                                    <BookIcon className="h-6 w-6" />
+                                                </div>
+                                            )}
+                                        </div>
+                                        <div className="flex min-w-0 flex-1 flex-col">
+                                            <h3 className="line-clamp-1 text-sm font-semibold text-slate-900 group-hover:text-indigo-700">
+                                                {item.course?.title}
+                                            </h3>
+                                            <p className="mt-1 line-clamp-1 text-xs text-slate-400">
+                                                {item.chapter_title || '继续阅读'}
+                                            </p>
+                                            <div className="mt-auto pt-3">
+                                                <div className="flex items-center justify-between text-[11px] text-slate-400">
+                                                    <span>已读 {formatPercentage(percentage)}</span>
+                                                    <span className="font-medium text-indigo-600">继续阅读 →</span>
+                                                </div>
+                                                <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                                                    <div
+                                                        className="h-full rounded-full bg-indigo-500"
+                                                        style={{ width: `${percentage}%` }}
+                                                    />
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </Link>
+                                );
+                            })}
                         </div>
                     </section>
                 )}
@@ -154,7 +212,7 @@ export default function Dashboard({ standards, courses, courseCategories, stats 
                     <div className="mb-4 flex items-end justify-between gap-4">
                         <div>
                             <h2 className="text-lg font-semibold text-slate-900">最新课程</h2>
-                            <p className="mt-0.5 text-sm text-slate-500">最近发布的视频、PDF 与 HTML 互动课程</p>
+                            <p className="mt-0.5 text-sm text-slate-500">最近上架的 EPUB 电子书课程</p>
                         </div>
                         <Link
                             href="/courses"
@@ -168,11 +226,11 @@ export default function Dashboard({ standards, courses, courseCategories, stats 
                     {courses.length === 0 ? (
                         <EmptyState
                             title="暂无已发布课程"
-                            description="管理员发布课程后，会显示在这里。"
+                            description="管理员发布 EPUB 课程后，会显示在这里。"
                             icon={<BookIcon className="h-6 w-6" />}
                         />
                     ) : (
-                        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
                             {courses.map((course, index) => (
                                 <CourseCard key={course.id} course={course} index={index} />
                             ))}

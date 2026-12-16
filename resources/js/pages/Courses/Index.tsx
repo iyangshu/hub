@@ -15,9 +15,10 @@ type Props = {
         q: string;
         category: number;
     };
+    progress: Record<string, number>;
 };
 
-export default function Index({ courses, categories, filters }: Props) {
+export default function Index({ courses, categories, filters, progress }: Props) {
     const [q, setQ] = useState(filters.q ?? '');
 
     function visit(category: number, keyword: string) {
@@ -43,7 +44,9 @@ export default function Index({ courses, categories, filters }: Props) {
                 <div className="flex flex-wrap items-end justify-between gap-4">
                     <div>
                         <h1 className="text-2xl font-semibold text-slate-900">课程中心</h1>
-                        <p className="mt-1 text-sm text-slate-500">视频课程、PDF 书籍与 HTML 互动课件</p>
+                        <p className="mt-1 text-sm text-slate-500">
+                            EPUB 电子书，支持在线翻页、全文搜索、书签与划线笔记
+                        </p>
                     </div>
                     <form onSubmit={submit} className="relative w-full sm:w-72">
                         <SearchIcon className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -51,7 +54,7 @@ export default function Index({ courses, categories, filters }: Props) {
                             type="search"
                             value={q}
                             onChange={(event) => setQ(event.target.value)}
-                            placeholder="搜索课程名称或简介"
+                            placeholder="搜索课程名称、作者或简介"
                             className="h-10 w-full rounded-xl border border-slate-200 bg-white pr-3 pl-9 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100"
                         />
                     </form>
@@ -104,13 +107,18 @@ export default function Index({ courses, categories, filters }: Props) {
                         description={
                             filters.q || filters.category
                                 ? '换个关键词或分类试试，或清除当前筛选条件。'
-                                : '管理员发布课程后，会显示在这里。'
+                                : '管理员发布 EPUB 课程后，会显示在这里。'
                         }
                     />
                 ) : (
-                    <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                    <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
                         {courses.data.map((course, index) => (
-                            <CourseCard key={course.id} course={course} index={index} />
+                            <CourseCard
+                                key={course.id}
+                                course={course}
+                                index={index}
+                                progress={progress[String(course.id)] ?? 0}
+                            />
                         ))}
                     </div>
                 )}
