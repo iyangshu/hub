@@ -2,7 +2,12 @@ FROM node:24-bookworm-slim AS frontend
 WORKDIR /app
 
 ENV NPM_CONFIG_REGISTRY=https://registry.npmmirror.com \
-    NPM_CONFIG_REPLACE_REGISTRY_HOST=always
+    NPM_CONFIG_REPLACE_REGISTRY_HOST=always \
+    NPM_CONFIG_FETCH_RETRIES=5 \
+    NPM_CONFIG_FETCH_RETRY_MINTIMEOUT=20000 \
+    NPM_CONFIG_FETCH_RETRY_MAXTIMEOUT=120000 \
+    NPM_CONFIG_FETCH_TIMEOUT=300000 \
+    NPM_CONFIG_MAXSOCKETS=8
 
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
